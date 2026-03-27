@@ -1,0 +1,1080 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>FreeLoader</title>
+    <style>
+      :root{
+        --bg: #050505;
+        --fg: #f5f5f5;
+        --muted: rgba(245,245,245,.68);
+        --border: rgba(255,255,255,.14);
+        --border-strong: rgba(255,255,255,.22);
+        --shadow: 0 22px 70px rgba(0,0,0,.55);
+        --radius-lg: 22px;
+        --radius-md: 16px;
+        --radius-sm: 12px;
+        --ease-out: cubic-bezier(.2,.8,.2,1);
+        --ease-inout: cubic-bezier(.4,0,.2,1);
+      }
+
+      *{ box-sizing: border-box; }
+      html, body{ height: 100%; }
+      body{
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Noto Sans", "Liberation Sans", sans-serif;
+        overflow-x: hidden;
+      }
+
+      /* Soft glow (pure CSS) */
+      body::before{
+        content:"";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        background:
+          radial-gradient(circle at 20% 0%, rgba(255,255,255,.06), transparent 42%),
+          radial-gradient(circle at 100% 30%, rgba(255,255,255,.04), transparent 48%),
+          radial-gradient(circle at 0% 80%, rgba(255,255,255,.04), transparent 38%),
+          radial-gradient(circle at 60% 120%, rgba(255,255,255,.05), transparent 46%);
+        opacity: .9;
+        filter: contrast(110%);
+      }
+
+      .page{
+        min-height: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: max(22px, env(safe-area-inset-top)) 14px max(22px, env(safe-area-inset-bottom));
+      }
+
+      .wrap{
+        /* Phone/portrait feel even on desktop */
+        width: min(430px, 100%);
+        display: grid;
+        gap: 18px;
+      }
+
+      header{
+        display:flex;
+        align-items:flex-start;
+        justify-content: center;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+
+      .title{
+        display: grid;
+        gap: 6px;
+        text-align: center;
+        justify-items: center;
+      }
+
+      h1{
+        margin: 0;
+        font-size: clamp(20px, 3.2vw, 30px);
+        letter-spacing: -0.02em;
+        line-height: 1.12;
+      }
+
+      .subtitle{
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.35;
+      }
+
+      .badge{
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 10px 14px;
+        color: var(--muted);
+        font-size: 13px;
+        user-select: none;
+        background: rgba(255,255,255,.04);
+        box-shadow: 0 10px 30px rgba(0,0,0,.25);
+      }
+
+      .card{
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 18px;
+        background: rgba(255,255,255,.035);
+        box-shadow: var(--shadow);
+        position: relative;
+        /* Важно: не обрезаем контент/фокус-обводки внутри карточки */
+        overflow: visible;
+      }
+
+      .card::after{
+        content:"";
+        position:absolute;
+        inset: -2px;
+        background:
+          linear-gradient(120deg,
+            rgba(255,255,255,.10),
+            rgba(255,255,255,0) 45%,
+            rgba(255,255,255,.08) 70%,
+            rgba(255,255,255,0) 100%);
+        opacity: 0;
+        transform: translateX(-20%);
+        transition: opacity 360ms var(--ease-out), transform 700ms var(--ease-out);
+        pointer-events: none;
+        border-radius: inherit;
+        /* Ограничиваем блик внутри скруглений без overflow:hidden у контейнера */
+        clip-path: inset(2px round var(--radius-lg));
+      }
+
+      .card:hover::after{
+        opacity: .55;
+        transform: translateX(0%);
+      }
+
+      .grid{
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+
+      @media (max-width: 780px){
+        header{ align-items: flex-start; }
+        .grid{ grid-template-columns: 1fr; }
+      }
+
+      .left{
+        display:grid;
+        gap: 14px;
+      }
+
+      .right{
+        display: grid;
+        gap: 12px;
+        align-content: start;
+      }
+
+      .field{
+        display:grid;
+        gap: 8px;
+      }
+
+      label{
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .input{
+        display:flex;
+        gap: 10px;
+        align-items: center;
+      }
+
+      input[type="url"]{
+        width: 100%;
+        border: 1px solid var(--border-strong);
+        background: rgba(255,255,255,.06);
+        color: var(--fg);
+        border-radius: var(--radius-md);
+        padding: 14px 14px;
+        outline: none;
+        font-size: 15px;
+        line-height: 1.2;
+        transition: transform 140ms var(--ease-out), border-color 160ms var(--ease-out), box-shadow 200ms var(--ease-out);
+      }
+
+      input[type="url"]::placeholder{
+        color: rgba(245,245,245,.38);
+      }
+
+      input[type="url"]:focus{
+        border-color: rgba(255,255,255,.32);
+        box-shadow: 0 0 0 4px rgba(255,255,255,.08);
+        transform: translateY(-1px);
+      }
+
+      .chips{
+        display:flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 2px;
+      }
+
+      .chip{
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 8px 12px;
+        color: rgba(245,245,245,.76);
+        font-size: 13px;
+        background: rgba(255,255,255,.04);
+        transition: transform 180ms var(--ease-out), border-color 200ms var(--ease-out), background 200ms var(--ease-out);
+        user-select:none;
+      }
+
+      .chip:hover{
+        transform: translateY(-1px);
+        border-color: rgba(255,255,255,.30);
+        background: rgba(255,255,255,.08);
+      }
+
+      .sources{
+        margin-top: 10px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius-lg);
+        padding: 14px;
+        background: rgba(255,255,255,.02);
+        display: grid;
+        gap: 10px;
+      }
+
+      .sourcesTitle{
+        font-size: 13px;
+        color: var(--muted);
+        text-align: center;
+      }
+
+      .iconRow{
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        justify-content: center;
+      }
+
+      .sourceIcon{
+        width: 44px;
+        height: 44px;
+        border-radius: 999px;
+        border: 1px solid var(--border-strong);
+        background: rgba(255,255,255,.04);
+        display: grid;
+        place-items: center;
+        transition: transform 180ms var(--ease-out), border-color 200ms var(--ease-out), background 200ms var(--ease-out);
+        user-select: none;
+      }
+
+      .sourceIcon:hover{
+        transform: translateY(-2px);
+        border-color: rgba(255,255,255,.34);
+        background: rgba(255,255,255,.08);
+      }
+
+      .sourceIcon svg{
+        width: 20px;
+        height: 20px;
+        fill: rgba(245,245,245,.88);
+      }
+
+      .sourceIcon[data-mark="x"] svg{
+        width: 18px;
+        height: 18px;
+      }
+
+      .actions{
+        display:grid;
+        gap: 12px;
+        grid-template-columns: 1fr;
+      }
+
+      button{
+        border: 1px solid rgba(255,255,255,.20);
+        background: rgba(255,255,255,.92);
+        color: rgba(0,0,0,.92);
+        border-radius: var(--radius-md);
+        padding: 13px 16px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: transform 160ms var(--ease-out), box-shadow 220ms var(--ease-out), background 220ms var(--ease-out);
+        display:flex;
+        align-items:center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+        min-width: 0;
+      }
+
+      button.secondary{
+        background: transparent;
+        color: var(--fg);
+        border-color: var(--border-strong);
+        font-weight: 600;
+        width: 100%;
+        min-width: 0;
+        padding: 12px 14px;
+      }
+
+      button:hover:not(:disabled){
+        transform: translateY(-2px);
+        box-shadow: 0 20px 45px rgba(0,0,0,.14);
+      }
+
+      button:active:not(:disabled){
+        transform: translateY(0px) scale(.99);
+      }
+
+      button:disabled{
+        opacity: .7;
+        cursor: not-allowed;
+        box-shadow: none;
+      }
+
+      .spinner{
+        width: 16px;
+        height: 16px;
+        border-radius: 999px;
+        border: 2px solid rgba(0,0,0,.22);
+        border-top-color: rgba(0,0,0,.85);
+        animation: spin 850ms linear infinite;
+      }
+
+      @keyframes spin{
+        to{ transform: rotate(360deg); }
+      }
+
+      .progress{
+        border: 1px solid var(--border);
+        border-radius: var(--radius-md);
+        padding: 12px;
+        background: rgba(255,255,255,.03);
+        display: grid;
+        gap: 10px;
+      }
+
+      .bar{
+        height: 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255,255,255,.14);
+        overflow: hidden;
+        background: rgba(255,255,255,.06);
+      }
+
+      .barFill{
+        height: 100%;
+        width: 0%;
+        background:
+          repeating-linear-gradient(
+            90deg,
+            rgba(255,255,255,.0) 0px,
+            rgba(255,255,255,.0) 8px,
+            rgba(255,255,255,.22) 8px,
+            rgba(255,255,255,.22) 16px
+          ),
+          linear-gradient(90deg, rgba(255,255,255,.86), rgba(255,255,255,.96));
+        transition: width 250ms var(--ease-out);
+        position: relative;
+      }
+
+      .barFill::after{
+        content:"";
+        position:absolute;
+        inset:0;
+        background: linear-gradient(90deg,
+          rgba(255,255,255,.0),
+          rgba(255,255,255,.25),
+          rgba(255,255,255,.0));
+        transform: translateX(-60%);
+        animation: shimmer 900ms var(--ease-inout) infinite;
+        opacity: .65;
+      }
+
+      @keyframes shimmer{
+        0%{ transform: translateX(-70%); }
+        55%{ transform: translateX(140%); }
+        100%{ transform: translateX(140%); }
+      }
+
+      .progressRow{
+        display:flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+      }
+
+      .progressText{
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      .percent{
+        font-variant-numeric: tabular-nums;
+        font-size: 13px;
+        color: rgba(245,245,245,.82);
+      }
+
+      .hidden{ display:none !important; }
+
+      .result{
+        border: 1px solid var(--border);
+        background: rgba(255,255,255,.03);
+        border-radius: var(--radius-lg);
+        padding: 14px;
+        display:grid;
+        gap: 10px;
+      }
+
+      .resultTop{
+        display:flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .ok{
+        display:flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .okDot{
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: rgba(255,255,255,.92);
+        box-shadow: 0 0 0 6px rgba(255,255,255,.06);
+      }
+
+      .resultTitle{
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+
+      .meta{
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .downloadRow{
+        display:flex;
+        gap: 12px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+
+      a.linkBtn{
+        text-decoration: none;
+        border: 1px solid rgba(255,255,255,.20);
+        border-radius: var(--radius-md);
+        padding: 12px 14px;
+        background: rgba(255,255,255,.92);
+        color: rgba(0,0,0,.92);
+        font-weight: 700;
+        transition: transform 160ms var(--ease-out), box-shadow 220ms var(--ease-out);
+        display:inline-flex;
+        align-items:center;
+        gap: 10px;
+      }
+
+      a.linkBtn:hover{
+        transform: translateY(-2px);
+        box-shadow: 0 20px 45px rgba(0,0,0,.14);
+      }
+
+      a.linkBtn:disabled{
+        opacity: .7;
+        pointer-events: none;
+      }
+
+      .ghostBtn{
+        border: 1px solid var(--border-strong);
+        background: transparent;
+        color: var(--fg);
+        border-radius: var(--radius-md);
+        padding: 12px 14px;
+        font-weight: 700;
+        cursor:pointer;
+        transition: transform 160ms var(--ease-out), box-shadow 220ms var(--ease-out), border-color 160ms var(--ease-out);
+      }
+
+      .ghostBtn:hover:not(:disabled){
+        transform: translateY(-2px);
+        border-color: rgba(255,255,255,.32);
+        box-shadow: 0 20px 45px rgba(0,0,0,.10);
+      }
+
+      .ghostBtn:disabled{
+        opacity:.65;
+        cursor:not-allowed;
+        box-shadow:none;
+      }
+
+      .hintBox{
+        border: 1px dashed rgba(255,255,255,.20);
+        border-radius: var(--radius-md);
+        padding: 12px;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.45;
+      }
+
+      .kbd{
+        display:inline-flex;
+        align-items:center;
+        justify-content:center;
+        padding: 2px 8px;
+        border-radius: 10px;
+        border: 1px solid rgba(255,255,255,.16);
+        color: rgba(245,245,245,.82);
+        background: rgba(255,255,255,.06);
+        font-weight: 700;
+        font-size: 12px;
+      }
+
+      .toast{
+        position: fixed;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%) translateY(20px);
+        background: #0b0b0b;
+        color: #fff;
+        border: 1px solid rgba(255,255,255,.16);
+        border-radius: 999px;
+        padding: 10px 14px;
+        font-size: 13px;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 200ms var(--ease-out), transform 420ms var(--ease-out);
+        max-width: min(92vw, 680px);
+      }
+
+      .toast.show{
+        opacity: 1;
+        transform: translateX(-50%) translateY(0px);
+      }
+
+      .shake{
+        animation: shake 420ms var(--ease-out);
+      }
+
+      @keyframes shake{
+        0%{ transform: translateX(0); }
+        22%{ transform: translateX(-6px); }
+        50%{ transform: translateX(6px); }
+        74%{ transform: translateX(-3px); }
+        100%{ transform: translateX(0); }
+      }
+
+      .reveal{
+        opacity: 0;
+        transform: translateY(12px);
+        animation: reveal 520ms var(--ease-out) forwards;
+      }
+
+      @keyframes reveal{
+        to{ opacity: 1; transform: translateY(0); }
+      }
+
+      @media (prefers-reduced-motion: reduce){
+        .reveal{ animation: none; opacity: 1; transform: none; }
+        .barFill::after{ animation: none; }
+        .spinner{ animation: none; }
+        .shake{ animation: none; }
+        button:hover:not(:disabled){ transform: none; }
+        a.linkBtn:hover{ transform: none; }
+        .ghostBtn:hover:not(:disabled){ transform: none; }
+      }
+
+      /* Preloader */
+      .preloader{
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: radial-gradient(circle at 50% 35%, rgba(255,255,255,.06), rgba(255,255,255,0) 48%), var(--bg);
+        display: grid;
+        place-items: center;
+        transition: opacity 420ms var(--ease-out), transform 520ms var(--ease-out);
+      }
+
+      .preloaderInner{
+        width: min(360px, 86vw);
+        display: grid;
+        gap: 14px;
+        justify-items: center;
+        text-align: center;
+      }
+
+      .preloaderMark{
+        width: 54px;
+        height: 54px;
+        border-radius: 18px;
+        border: 1px solid rgba(255,255,255,.18);
+        background:
+          linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,.02));
+        box-shadow: 0 20px 70px rgba(0,0,0,.55);
+        position: relative;
+        overflow: hidden;
+      }
+
+      .preloaderMark::before{
+        content:"";
+        position:absolute;
+        inset: -40%;
+        background:
+          conic-gradient(from 180deg,
+            rgba(255,255,255,0) 0deg,
+            rgba(255,255,255,.45) 70deg,
+            rgba(255,255,255,0) 140deg,
+            rgba(255,255,255,0) 360deg);
+        animation: spin 1150ms linear infinite;
+        opacity: .9;
+      }
+
+      .preloaderLine{
+        width: 100%;
+        height: 10px;
+        border-radius: 999px;
+        border: 1px solid rgba(255,255,255,.14);
+        background: rgba(255,255,255,.06);
+        overflow: hidden;
+      }
+
+      .preloaderLine > div{
+        height: 100%;
+        width: 40%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.75), rgba(255,255,255,0));
+        transform: translateX(-60%);
+        animation: preLine 900ms var(--ease-inout) infinite;
+        opacity: .85;
+      }
+
+      @keyframes preLine{
+        0%{ transform: translateX(-60%); }
+        60%{ transform: translateX(160%); }
+        100%{ transform: translateX(160%); }
+      }
+
+      .preloaderText{
+        font-size: 13px;
+        color: var(--muted);
+        letter-spacing: .02em;
+      }
+
+      .preloader.hide{
+        opacity: 0;
+        transform: translateY(-6px);
+        pointer-events: none;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div id="preloader" class="preloader" aria-hidden="true">
+      <div class="preloaderInner">
+        <div class="preloaderMark" aria-hidden="true"></div>
+        <div class="preloaderLine" aria-hidden="true"><div></div></div>
+        <div class="preloaderText">Загружаем интерфейс…</div>
+      </div>
+    </div>
+
+    <div class="page">
+      <div class="wrap">
+        <header class="reveal">
+          <div class="title">
+            <h1>FreeLoader</h1>
+            <p class="subtitle">
+              Вставьте ссылку на видео — мы подготовим файл для скачивания.
+            </p>
+          </div>
+        </header>
+
+        <section class="card reveal" aria-label="Форма скачивания">
+          <div class="grid">
+            <div class="left">
+              <form id="downloadForm" class="field" novalidate>
+                <label for="videoUrl">Ссылка на видео</label>
+                <div class="input">
+                  <input
+                    id="videoUrl"
+                    name="videoUrl"
+                    type="url"
+                    inputmode="url"
+                    autocomplete="off"
+                    spellcheck="false"
+                    placeholder="Например: https://... "
+                    required
+                    aria-describedby="helpText"
+                  />
+                </div>
+                <div id="helpText" class="hintBox">
+                  Подсказка: нажмите <span class="kbd">Ctrl</span> + <span class="kbd">Enter</span>,
+                  чтобы начать сразу.
+                </div>
+              </form>
+
+              <div class="actions">
+                <button id="downloadBtn" type="submit" form="downloadForm">
+                  <span id="btnText">Скачать видео</span>
+                  <span id="btnSpinner" class="spinner hidden" aria-hidden="true"></span>
+                </button>
+                <button id="copyBtn" class="secondary" type="button" disabled>Скопировать ссылку</button>
+              </div>
+
+              <div id="progressBox" class="progress hidden" aria-live="polite">
+                <div class="progressRow">
+                  <div class="progressText" id="progressText">Готовим запрос…</div>
+                  <div class="percent" id="progressPercent">0%</div>
+                </div>
+                <div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                  <div class="barFill" id="progressFill"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="right">
+              <div id="resultBox" class="result hidden" aria-live="polite">
+                <div class="resultTop">
+                  <div class="ok">
+                    <div class="okDot" aria-hidden="true"></div>
+                    <div class="resultTitle">Готово</div>
+                  </div>
+                  <div class="meta" id="resultMeta">Видео найдено и подготовлено</div>
+                </div>
+
+                <div class="downloadRow">
+                  <a id="downloadLink" class="linkBtn hidden" href="#" rel="nofollow">Скачать файл</a>
+                  <button id="tryAgainBtn" class="ghostBtn" type="button">Новый URL</button>
+                </div>
+
+                <div class="hintBox">
+                  Если загрузка в Telegram mini-app ограничена, используйте ваш связанный канал (через mini-app backend).
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="sources reveal" aria-label="Поддерживаемые соцсети">
+          <div class="sourcesTitle">Поддерживаемые соцсети</div>
+          <div class="iconRow" aria-label="Иконки соцсетей">
+            <div class="sourceIcon" title="YouTube" aria-label="YouTube">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M21.6 7.2a3 3 0 0 0-2.1-2.1C17.7 4.6 12 4.6 12 4.6s-5.7 0-7.5.5A3 3 0 0 0 2.4 7.2 31 31 0 0 0 2 12a31 31 0 0 0 .4 4.8 3 3 0 0 0 2.1 2.1c1.8.5 7.5.5 7.5.5s5.7 0 7.5-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 22 12a31 31 0 0 0-.4-4.8zM10.5 15.3V8.7L16 12l-5.5 3.3z"/>
+              </svg>
+            </div>
+
+            <div class="sourceIcon" title="TikTok" aria-label="TikTok">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M16 3c.4 2.4 2 4.3 4 4.8V11c-1.8 0-3.4-.6-4.7-1.6V16a6 6 0 1 1-6-6c.4 0 .8 0 1.2.1v3.2a3 3 0 1 0 1.8 2.7V3h3.7z"/>
+              </svg>
+            </div>
+
+            <div class="sourceIcon" title="Instagram" aria-label="Instagram">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M7 2h10a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5V7a5 5 0 0 1 5-5zm10 2H7a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3V7a3 3 0 0 0-3-3zm-5 4.5A3.5 3.5 0 1 1 8.5 12 3.5 3.5 0 0 1 12 8.5zm0 2A1.5 1.5 0 1 0 13.5 12 1.5 1.5 0 0 0 12 10.5zM17.7 6.3a1 1 0 1 1-1 1 1 1 0 0 1 1-1z"/>
+              </svg>
+            </div>
+
+            <div class="sourceIcon" title="Facebook" aria-label="Facebook">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M13.5 22v-8h2.7l.4-3h-3.1V9.1c0-.9.3-1.6 1.7-1.6h1.6V4.8c-.8-.1-1.8-.2-3.1-.2-3 0-5.1 1.8-5.1 5.1V11H6v3h2.9v8h4.6z"/>
+              </svg>
+            </div>
+
+            <div class="sourceIcon" data-mark="x" title="X" aria-label="X">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18.6 2H22l-7.4 8.5L23 22h-6.7l-5.2-6.8L5.2 22H1.8l8-9.2L1 2h6.9l4.7 6.1L18.6 2zm-1.2 18h1.9L6.6 3.9H4.5L17.4 20z"/>
+              </svg>
+            </div>
+
+            <div class="sourceIcon" title="VK" aria-label="VK">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 7.5c.2 6.8 4.6 11 11.4 11h.7V14.5c2.2.2 3.9 1.8 4.6 4h3.3c-.9-3.2-2.7-4.9-4.2-5.6 1.5-1 3-3.2 3.5-5.4h-3c-.7 2.3-2.1 4.3-4.2 4.5V7.5h-2.9v8c-2.1-.3-3.9-2.4-4.6-8H3z"/>
+              </svg>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      (function(){
+        const preloader = document.getElementById("preloader");
+
+        function hidePreloader(){
+          if(!preloader) return;
+          preloader.classList.add("hide");
+          // remove from DOM after animation to avoid intercepting clicks
+          setTimeout(() => preloader.remove(), 650);
+        }
+
+        // Hide when DOM is ready, but keep a tiny minimum time for "pleasant" feel
+        const preStartedAt = performance.now();
+        const MIN_PRELOAD_MS = 520;
+        const ready = () => {
+          const elapsed = performance.now() - preStartedAt;
+          const wait = Math.max(0, MIN_PRELOAD_MS - elapsed);
+          setTimeout(hidePreloader, wait);
+        };
+
+        if(document.readyState === "loading"){
+          document.addEventListener("DOMContentLoaded", ready, { once: true });
+        }else{
+          ready();
+        }
+
+        const DOWNLOAD_API_URL = "/api/download"; // <-- замените на ваш endpoint
+
+        const form = document.getElementById("downloadForm");
+        const videoUrlInput = document.getElementById("videoUrl");
+        const downloadBtn = document.getElementById("downloadBtn");
+        const btnText = document.getElementById("btnText");
+        const btnSpinner = document.getElementById("btnSpinner");
+
+        const copyBtn = document.getElementById("copyBtn");
+
+        const progressBox = document.getElementById("progressBox");
+        const progressText = document.getElementById("progressText");
+        const progressPercent = document.getElementById("progressPercent");
+        const progressFill = document.getElementById("progressFill");
+        const progressBar = progressBox.querySelector('[role="progressbar"]');
+
+        const resultBox = document.getElementById("resultBox");
+        const downloadLink = document.getElementById("downloadLink");
+        const resultMeta = document.getElementById("resultMeta");
+        const tryAgainBtn = document.getElementById("tryAgainBtn");
+
+        const toast = document.getElementById("toast");
+        let toastTimer = null;
+
+        function showToast(message){
+          toast.textContent = message;
+          toast.classList.add("show");
+          clearTimeout(toastTimer);
+          toastTimer = setTimeout(() => toast.classList.remove("show"), 3400);
+        }
+
+        function setBusy(isBusy){
+          downloadBtn.disabled = isBusy;
+          if(isBusy){
+            btnText.textContent = "Обработка…";
+            btnSpinner.classList.remove("hidden");
+          }else{
+            btnText.textContent = "Скачать видео";
+            btnSpinner.classList.add("hidden");
+          }
+        }
+
+        function normalizeUrl(raw){
+          const v = (raw || "").trim();
+          if(!v) return "";
+          // Поддержим ввод без протокола: example.com/... => https://example.com/...
+          if(!/^https?:\/\//i.test(v)){
+            return "https://" + v;
+          }
+          return v;
+        }
+
+        function isLikelyUrl(v){
+          try{
+            // eslint-disable-next-line no-new
+            new URL(v);
+            return true;
+          }catch{
+            return false;
+          }
+        }
+
+        function resetResult(){
+          resultBox.classList.add("hidden");
+          downloadLink.classList.add("hidden");
+          downloadLink.removeAttribute("href");
+          resultMeta.textContent = "Видео найдено и подготовлено";
+        }
+
+        function setProgress(value, text){
+          const v = Math.max(0, Math.min(100, value));
+          progressFill.style.width = v + "%";
+          progressPercent.textContent = v + "%";
+          progressBar.setAttribute("aria-valuenow", String(v));
+          if(text) progressText.textContent = text;
+        }
+
+        async function handleDownload(url){
+          resetResult();
+          progressBox.classList.remove("hidden");
+          setBusy(true);
+          copyBtn.disabled = true;
+
+          progressFill.style.width = "0%";
+          progressPercent.textContent = "0%";
+          progressText.textContent = "Готовим запрос…";
+          setProgress(0);
+
+          const initData = (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData)
+            ? String(window.Telegram.WebApp.initData)
+            : "";
+          if(!initData){
+            done = true;
+            setBusy(false);
+            progressBox.classList.add("hidden");
+            showToast("Откройте страницу внутри Telegram, чтобы продолжить.");
+            return;
+          }
+
+          let progress = 0;
+          let done = false;
+          const startedAt = Date.now();
+
+          const steps = [
+            { at: 12, text: "Проверяем ссылку…" },
+            { at: 36, text: "Извлекаем метаданные…" },
+            { at: 62, text: "Подготавливаем файл…" },
+            { at: 84, text: "Готовим скачивание…" },
+          ];
+
+          const interval = setInterval(() => {
+            if(done) return;
+            // Плавное ускорение до "почти" готовности
+            const dt = Date.now() - startedAt;
+            const target = Math.min(92, Math.floor((dt / 2200) * 92));
+            progress = Math.max(progress, target);
+            setProgress(progress);
+            for(const s of steps){
+              if(progress >= s.at && progress < s.at + 3){
+                progressText.textContent = s.text;
+              }
+            }
+          }, 120);
+
+          try{
+            const res = await fetch(DOWNLOAD_API_URL, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ url, initData })
+            });
+
+            if(!res.ok){
+              const text = await res.text().catch(() => "");
+              throw new Error("API error: " + res.status + (text ? " — " + text.slice(0, 160) : ""));
+            }
+
+            const data = await res.json();
+            done = true;
+            clearInterval(interval);
+
+            setProgress(98, "Финализация…");
+            await new Promise(r => setTimeout(r, 220));
+
+            const downloadUrl = data && data.downloadUrl;
+            const filename = data && (data.filename || data.fileName || data.name);
+
+            if(!downloadUrl){
+              throw new Error("Некорректный ответ API: missing downloadUrl");
+            }
+
+            downloadLink.href = downloadUrl;
+            downloadLink.setAttribute("download", filename || "video");
+            downloadLink.textContent = filename ? ("Скачать: " + filename) : "Скачать файл";
+
+            resultMeta.textContent = filename ? ("Готово: " + filename) : "Видео найдено и подготовлено";
+            resultBox.classList.remove("hidden");
+            downloadLink.classList.remove("hidden");
+            setProgress(100, "Готово");
+
+          }catch(err){
+            done = true;
+            clearInterval(interval);
+            setBusy(false);
+            setProgress(0, "Ошибка обработки");
+            progressBox.classList.remove("hidden");
+            showToast(err && err.message ? err.message : "Не удалось обработать ссылку. Проверьте API.");
+          }finally{
+            setBusy(false);
+            copyBtn.disabled = false;
+            // Если всё ок — оставим прогресс на 100%, если ошибка — вернем к пустому состоянию через пару секунд
+            if(resultBox.classList.contains("hidden")){
+              setTimeout(() => {
+                progressBox.classList.add("hidden");
+              }, 1600);
+            }
+          }
+        }
+
+        function shake(el){
+          el.classList.remove("shake");
+          // Force reflow so animation restarts
+          void el.offsetWidth;
+          el.classList.add("shake");
+        }
+
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const normalized = normalizeUrl(videoUrlInput.value);
+          if(!normalized){
+            shake(videoUrlInput);
+            showToast("Введите ссылку на видео.");
+            return;
+          }
+          if(!isLikelyUrl(normalized)){
+            shake(videoUrlInput);
+            showToast("Похоже, ссылка введена некорректно.");
+            return;
+          }
+          // Нативные подсказки браузера отключены, показываем ошибки в стилистике сайта
+          if(videoUrlInput.validity && !videoUrlInput.validity.valid){
+            shake(videoUrlInput);
+            if(videoUrlInput.validity.valueMissing){
+              showToast("Введите ссылку на видео.");
+            }else if(videoUrlInput.validity.typeMismatch){
+              showToast("Похоже, ссылка введена некорректно.");
+            }else{
+              showToast("Проверьте ссылку и попробуйте снова.");
+            }
+            return;
+          }
+          handleDownload(normalized);
+        });
+
+        // Подстраховка: если что-то вызовет invalid, не показываем системный tooltip
+        form.addEventListener("invalid", (e) => {
+          e.preventDefault();
+        }, true);
+
+        // Ctrl+Enter запускает загрузку
+        videoUrlInput.addEventListener("keydown", (e) => {
+          if((e.ctrlKey || e.metaKey) && e.key === "Enter"){
+            form.requestSubmit();
+          }
+        });
+
+        copyBtn.addEventListener("click", async () => {
+          const normalized = normalizeUrl(videoUrlInput.value);
+          if(!normalized){
+            showToast("Сначала вставьте ссылку.");
+            shake(videoUrlInput);
+            return;
+          }
+          try{
+            await navigator.clipboard.writeText(normalized);
+            showToast("Ссылка скопирована.");
+          }catch{
+            showToast("Не удалось скопировать. Проверьте разрешения браузера.");
+          }
+        });
+
+        videoUrlInput.addEventListener("input", () => {
+          copyBtn.disabled = !videoUrlInput.value.trim();
+        });
+
+        tryAgainBtn.addEventListener("click", () => {
+          progressBox.classList.add("hidden");
+          resetResult();
+          videoUrlInput.focus();
+        });
+
+        // Quick first animation: slightly delay reveal for polish
+        requestAnimationFrame(() => {
+          // Enable result button state on load
+          copyBtn.disabled = !videoUrlInput.value.trim();
+          // Start with hidden progress/result already in correct state
+        });
+      })();
+    </script>
+  </body>
+</html>
+
